@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Brain Tumor Detector</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for the loader and animations */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .loader {
+            border-top-color: #3498db;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Custom file input styling */
+        .file-input-label {
+            transition: all 0.3s ease;
+        }
+        .file-input-label:hover {
+            background-color: #f0f4f8;
+            border-color: #3498db;
+        }
+        /* Style for the drop zone when dragging a file over it */
+        .drag-over {
+            background-color: #e0e8f0;
+            border-color: #3498db;
+            transform: scale(1.02);
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-2xl bg-white rounded-2xl shadow-xl p-6 md:p-8">
+        <div class="text-center mb-6">
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-800">Brain Tumor Detector</h1>
+            <p id="subtitle" class="text-gray-500 mt-2">Upload an MRI scan to detect the type of brain tumor.</p>
+        </div>
+
+        <!-- Image Upload Section -->
+        <div id="image-upload-container" class="mb-6">
+            <label for="image-upload" class="file-input-label cursor-pointer w-full border-2 border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center p-8 md:p-12 text-center">
+                <svg class="w-12 h-12 text-gray-400 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-4-4V7a4 4 0 014-4h10a4 4 0 014 4v5a4 4 0 01-4 4H7z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 9l-3 3m0 0l-3-3m3 3V5"></path></svg>
+                <p class="text-gray-600 font-medium">Click to upload or drag and drop an MRI</p>
+                <p class="text-sm text-gray-500">PNG, JPG, or JPEG</p>
+            </label>
+            <input type="file" id="image-upload" class="hidden" accept="image/png, image/jpeg, image/jpg">
+        </div>
+
+        <!-- Image Preview and Prediction Section -->
+        <div id="image-display" class="hidden text-center mb-6">
+            <img id="uploaded-image" class="max-w-full max-h-80 mx-auto rounded-lg shadow-md" alt="Uploaded MRI Scan">
+        </div>
+
+        <!-- Control Buttons -->
+        <div id="button-container" class="flex flex-col md:flex-row justify-center items-center gap-4 hidden">
+            <button id="predict-button" class="w-full md:w-auto bg-blue-600 text-white font-semibold py-3 px-8 rounded-lg shadow-md hover:bg-blue-700 transition-transform transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50">
+                Detect Tumor
+            </button>
+            <button id="change-image-button" class="w-full md:w-auto bg-gray-200 text-gray-700 font-semibold py-3 px-8 rounded-lg hover:bg-gray-300 transition-transform transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-opacity-50">
+                Change Image
+            </button>
+        </div>
+
+        <!-- Results Section -->
+        <div id="result-container" class="hidden mt-6">
+            <div class="bg-gray-50 p-6 rounded-lg">
+                <h2 class="text-2xl font-semibold text-gray-800 text-center mb-4">Detection Result</h2>
+                <div class="flex items-center justify-center">
+                    <div id="loader" class="loader ease-linear rounded-full border-4 border-t-4 border-gray-200 h-12 w-12 hidden"></div>
+                </div>
+                <div id="prediction-output" class="hidden fade-in">
+                    <p class="text-center text-lg">The model predicts:</p>
+                    <p id="prediction-text" class="text-center text-3xl font-bold text-blue-600 my-2"></p>
+                    <div class="w-full bg-gray-200 rounded-full h-4 mt-2">
+                        <div id="confidence-bar" class="bg-blue-500 h-4 rounded-full text-xs font-medium text-blue-100 text-center p-0.5 leading-none" style="width: 0%"></div>
+                    </div>
+                     <p id="confidence-text" class="text-center text-gray-500 text-sm mt-1"></p>
+                </div>
+                 <div id="error-message" class="hidden fade-in text-center text-red-500 mt-4"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // DOM element references
+        const imageUploadContainer = document.getElementById('image-upload-container');
+        const imageUpload = document.getElementById('image-upload');
+        const imageDisplay = document.getElementById('image-display');
+        const uploadedImage = document.getElementById('uploaded-image');
+        const buttonContainer = document.getElementById('button-container');
+        const predictButton = document.getElementById('predict-button');
+        const changeImageButton = document.getElementById('change-image-button');
+        const resultContainer = document.getElementById('result-container');
+        const loader = document.getElementById('loader');
+        const predictionOutput = document.getElementById('prediction-output');
+        const predictionText = document.getElementById('prediction-text');
+        const confidenceBar = document.getElementById('confidence-bar');
+        const confidenceText = document.getElementById('confidence-text');
+        const errorMessage = document.getElementById('error-message');
+        
+        // The URL of the backend API.
+        const API_URL = 'http://127.0.0.1:5000/predict';
+        
+        let currentFile;
+
+        // Handle image selection
+        imageUpload.addEventListener('change', (event) => {
+            const files = event.target.files;
+            if (files && files.length > 0) {
+                handleImageFile(files[0]);
+            }
+        });
+        
+        // Handle image drag and drop
+        const dropZone = imageUploadContainer.querySelector('label');
+        
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('drag-over');
+        });
+        
+        dropZone.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('drag-over');
+        });
+        
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('drag-over');
+            const files = e.dataTransfer.files;
+            if (files && files.length > 0) {
+                handleImageFile(files[0]);
+            }
+        });
+
+        // Process the selected image file
+        function handleImageFile(file) {
+            currentFile = file;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                uploadedImage.src = e.target.result;
+                displayImageAndButtons();
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Function to update UI after image selection
+        function displayImageAndButtons() {
+            imageUploadContainer.classList.add('hidden');
+            imageDisplay.classList.remove('hidden');
+            buttonContainer.classList.remove('hidden');
+            resultContainer.classList.add('hidden');
+            predictionOutput.classList.add('hidden');
+            errorMessage.classList.add('hidden');
+        }
+
+        // Handle "Change Image" button click
+        changeImageButton.addEventListener('click', () => {
+            imageUploadContainer.classList.remove('hidden');
+            imageDisplay.classList.add('hidden');
+            buttonContainer.classList.add('hidden');
+            resultContainer.classList.add('hidden');
+            imageUpload.value = ''; // Reset file input
+            currentFile = null;
+        });
+
+        // Handle "Predict" button click
+        predictButton.addEventListener('click', async () => {
+            if (!currentFile) {
+                alert("Please upload an image first.");
+                return;
+            }
+            
+            resultContainer.classList.remove('hidden');
+            loader.classList.remove('hidden');
+            predictionOutput.classList.add('hidden');
+            errorMessage.classList.add('hidden');
+
+            const formData = new FormData();
+            formData.append('file', currentFile);
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    body: formData,
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
+                }
+
+                const result = await response.json();
+                
+                const confidence = Math.round(result.confidence * 100);
+                
+                predictionText.innerText = result.prediction;
+                confidenceBar.style.width = `${confidence}%`;
+                confidenceBar.innerText = `${confidence}%`;
+                confidenceText.innerText = `Confidence: ${confidence}%`;
+                
+                predictionOutput.classList.remove('hidden');
+
+            } catch (error) {
+                console.error("Prediction error: ", error);
+                errorMessage.innerText = `Prediction failed: ${error.message}. Make sure the backend server is running.`;
+                errorMessage.classList.remove('hidden');
+            } finally {
+                loader.classList.add('hidden');
+            }
+        });
+    </script>
+</body>
+</html>
